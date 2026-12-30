@@ -105,29 +105,6 @@ Spectrum rows follow the input frequency order. Access a value with `out[j * row
 
 For `srs_half_history`, row `i` corresponds to time `i * dt`. Choose `n` and `dt` so that the final sample at `(n - 1) * dt` extends beyond the pulse if you want to capture free vibration.
 
-## Numerical methods and differences from the original programs
-
-- **QSRS.** Select Kelly-Richman with `method=1` or Smallwood with `method=2`. Both methods process the last input sample. With residual response enabled, the solver appends approximately two natural periods of zero input at each frequency.
-- **AHSINE.** The solver evaluates the analytical response to a base acceleration of `A sin(πt/T)` during the pulse. The spectrum calculation uses at least 64 intervals across the pulse and at least 64 per natural period. It refines sampled peak times locally and finds the first two extrema of opposite sign analytically during free vibration. A limiting solution handles undamped resonance. Sampling and peak refinement can produce small differences from the original program.
-- **FSRS.** Supply force in newtons and mass in kilograms. The solver treats each force sample as a discrete impulse and evaluates acceleration, velocity, and displacement at the same instant. This corrects a one-sample shift in the original displacement filter. The residual setting applies to all channels and adds approximately 1.2 natural periods when enabled. Normalized displacement equals the spring stiffness times the peak displacement magnitude divided by the peak input force magnitude. It is zero for an all-zero input. To check sensitivity to the time step, compare results at a higher sampling rate.
-- **SRS_rel_disp.** The conversion retains the original convention of 386 in/s² per g. For a peak of `peak_g` at natural frequency `f` in Hz, the displacement in inches is `386 × peak_g / (2πf)²`. This relationship is exact for pseudo-acceleration and approximate for an absolute acceleration spectrum.
-
-The calling application handles file input, reports, plots, and unit conversion. Useful conversions include 1 lbf ≈ 4.448221615 N, 1 lbm = 0.45359237 kg, and 1 inch = 25.4 mm.
-
-## Status codes
-
-`srs_version()` returns `10000` for version 1.0.0. For all other C API functions, use the output only when the return code is 0.
-
-| Code | Meaning |
-|---:|---|
-| 0 | Success |
-| 1 | Null pointer |
-| 2 | Invalid argument |
-| 3 | Output buffer too small |
-| 4 | Input samples contain NaN or infinity |
-| 5 | A natural frequency exceeds `fs/8` |
-| 6 | Work limit exceeded. The limit is 10 million grid points or generated steps per frequency. |
-| 7 | Numerical range or calculation error |
 
 ## Build and test
 
