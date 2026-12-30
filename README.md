@@ -1,6 +1,8 @@
-# SrsLib · Shock Response Spectrum (SRS)
+# Shock Response Spectrum Calculator
 
-Windows için ivme ve kuvvet kayıtlarından şok tepki spektrumu hesaplayan C++17 kütüphanesi. Hazır **Srs.dll 1.0.0** dosyalarını Python, C# ve LabVIEW ile kullanabilirsiniz.
+Bu C++17 kütüphanesi, ölçülen ivme ve kuvvet kayıtlarından şok tepki spektrumu (SRS) hesaplar. İvme analizinde Smallwood veya Kelly-Richman yöntemini seçebilir, yarım sinüs darbesi için zaman geçmişini ve spektrumu hesaplayabilirsiniz. Kuvvet analizinde ivme, hız, yer değiştirme ve tabana iletilen kuvvet ayrı ayrı raporlanır.
+
+**Windows x64 ve x86** için hazır `Srs.dll` dosyaları, çalışan Python ve C# örnekleri ve LabVIEW bağlantı kılavuzu aşağıda yer alıyor.
 
 Tom Irvine'ın QSRS 8.0, AHSINE 1.8, SRS_rel_disp 1.0 ve FSRS 1.7 programlarının hesaplarını tek bir [C++17 dosyasında](Srs.cpp) birleştirir. [Srs.h](Srs.h) genel C arayüzünü tanımlar. Windows için x86 ve x64 sürümleri aynı yedi fonksiyonu dışa aktarır. İki sürümden çağıran uygulamanın mimarisine uygun olanı kullanın.
 
