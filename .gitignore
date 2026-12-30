@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+*.exe
+*.obj
+*.o
+*.pdb
+.vs/
+.venv/
+*.csv
+*.grp
+*.out
+ivmeler*.txt
