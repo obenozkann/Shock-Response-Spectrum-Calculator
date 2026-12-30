@@ -4,7 +4,6 @@ Bu C++17 kütüphanesi, ölçülen ivme ve kuvvet kayıtlarından şok tepki spe
 
 **Windows x64 ve x86** için hazır `Srs.dll` dosyaları, çalışan Python ve C# örnekleri ve LabVIEW bağlantı kılavuzu aşağıda yer alıyor.
 
-Tom Irvine'ın QSRS 8.0, AHSINE 1.8, SRS_rel_disp 1.0 ve FSRS 1.7 programlarının hesaplarını tek bir [C++17 dosyasında](Srs.cpp) birleştirir. [Srs.h](Srs.h) genel C arayüzünü tanımlar. Windows için x86 ve x64 sürümleri aynı yedi fonksiyonu dışa aktarır. İki sürümden çağıran uygulamanın mimarisine uygun olanı kullanın.
 
 | Kullanım | Dosyalar |
 |---|---|
