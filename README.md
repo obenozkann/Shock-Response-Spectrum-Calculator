@@ -1,27 +1,51 @@
 # Shock Response Spectrum Calculator
 
-Bu C++17 kütüphanesi, ölçülen ivme ve kuvvet kayıtlarından şok tepki spektrumu (SRS) hesaplar. İvme analizinde Smallwood veya Kelly-Richman yöntemini seçebilir, yarım sinüs darbesi için zaman geçmişini ve spektrumu hesaplayabilirsiniz. Kuvvet analizinde ivme, hız, yer değiştirme ve tabana iletilen kuvvet ayrı ayrı raporlanır.
+This C++17 library calculates shock response spectra (SRS) from measured acceleration and force histories. For base acceleration, choose the Smallwood or Kelly-Richman method. For a half-sine pulse, calculate the time history of a single oscillator or the peak responses across a range of natural frequencies. For an applied force, the library reports acceleration, velocity, displacement, and force transmitted to the support.
 
-**Windows x64 ve x86** için hazır `Srs.dll` dosyaları, çalışan Python ve C# örnekleri ve LabVIEW bağlantı kılavuzu aşağıda yer alıyor.
+## Downloads and examples
 
+Choose the **Windows DLL** that matches the architecture of the application calling it. A 32-bit application needs the x86 DLL even on 64-bit Windows.
 
-| Kullanım | Dosyalar |
+| Platform or language | Files |
 |---|---|
-| 64 bit | [bin/x64/Srs.dll](bin/x64/Srs.dll) |
-| 32 bit | [bin/x86/Srs.dll](bin/x86/Srs.dll) |
-| Python 3 | [examples/srs.py](examples/srs.py), standart ctypes |
-| C# | [examples/Srs.cs](examples/Srs.cs) ve [Demo.cs](examples/Demo.cs), P/Invoke |
-| LabVIEW | [Düğüm ayarları ve örnek bağlantılar](examples/LabVIEW.md) |
+| Windows x64 | [64-bit Srs.dll](bin/x64/Srs.dll) |
+| Windows x86 | [32-bit Srs.dll](bin/x86/Srs.dll) |
+| Python 3 | [Wrapper and example](examples/srs.py) using the standard `ctypes` module |
+| C# | [P/Invoke wrapper](examples/Srs.cs) and [demo](examples/Demo.cs) |
+| LabVIEW | [Call Library Function Node settings and wiring examples](examples/LabVIEW.md) (in Turkish) |
 
-## Hızlı başlangıç
+## Quick start
 
-PowerShell'de depo dizininden Python örneğini çalıştırın. Python 3 dışında paket gerekmez.
+Run the demo commands in PowerShell from the repository root.
+
+### Python
+
+The Python demo requires no third-party packages.
 
 ```powershell
 python -B examples/srs.py
 ```
 
-C# örneğini 64 bit Windows üzerinde .NET Framework derleyicisiyle derleyip çalıştırın. 32 bit örneği için `$arch` değerini `'x86'` yapın.
+The wrapper locates the `bin` directory relative to its own file. If you copy it into another project, preserve the directory structure or update the path passed to `ct.CDLL`.
+
+Run the following example from the `examples` directory. It calculates the acceleration and relative displacement spectra for a half-sine pulse, then computes the peak force transmitted to the support for a separate force input.
+
+```python
+import srs
+
+hz = srs.grid(10, 1000, 12)
+# 100 g peak (using 9.81 m/s² per g), 11 ms duration
+rows = srs.half_spectrum(981.0, 0.011, hz, zeta=0.05)
+for f, r in zip(hz, rows):
+    print(f, r[2], r[7] * 1000)  # Hz, m/s², mm
+
+force = srs.force([0, 50, 100, 50, 0], 0.001, 2, [100])
+print(force[0][17])  # Peak transmitted force, approximately 104.2156 N
+```
+
+### C#
+
+On 64-bit Windows, compile and run the demo with the .NET Framework C# compiler. For a 32-bit executable, set `$arch` to `'x86'`.
 
 ```powershell
 $arch = 'x64'
@@ -30,22 +54,7 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & ".\bin\$arch\Demo.exe"
 ```
 
-Python örneği `bin` klasörünü kendi konumuna göre bulur. Kendi projenize taşırken aynı dizin düzenini koruyun veya `ct.CDLL` yolunu değiştirin. Örnek kullanım için `examples` klasöründen aşağıdaki kodu çalıştırabilirsiniz.
-
-```python
-import srs
-
-hz = srs.grid(10, 1000, 12)
-# 100 G (9,81 m/s² dönüşümü), 11 ms darbe
-rows = srs.half_spectrum(981.0, 0.011, hz, zeta=0.05)
-for f, r in zip(hz, rows):
-    print(f, r[2], r[7] * 1000)  # Hz, m/s², mm
-
-force = srs.force([0, 50, 100, 50, 0], 0.001, 2, [100])
-print(force[0][17])  # yaklaşık 104,2156 N
-```
-
-C# projenize `Srs.cs` dosyasını ekleyip uygun `Srs.dll` dosyasını uygulama çıktısının yanına koyun. Platform hedefini DLL ile eşleştirin. C# dizileri tek boyutludur.
+To use the library in your own project, add `Srs.cs` and place the matching `Srs.dll` next to your executable. The C# wrapper returns a one-dimensional array. In the half-sine spectrum, each frequency occupies ten elements, and offset 2 holds the maximum acceleration magnitude.
 
 ```csharp
 double[] hz = Srs.Grid(10, 1000, 12);
@@ -55,59 +64,80 @@ for (int j = 0; j < hz.Length; j++)
 double mm = Srs.RelativeDisplacementMm(100, 100);
 ```
 
-## Hesaplar ve veri düzeni
+## API and data layout
 
-Tüm çağrılar eşzamanlıdır. DLL dosya açmaz, ekrana yazmaz ve giriş dizilerini saklamaz. Kütüphane içindeki tüm hesaplar çift duyarlıklıdır. Çıktı belleğini çağıran uygulama sağlar. Ayrı tamponlarla birden fazla çağrı aynı anda çalışabilir. FSRS, her frekansta dört tepkiyi tek geçişte aynı mekanik durumdan hesaplar. Hesap çekirdeği sonuç dizileri dışında örnek sayısıyla büyüyen ara dizi oluşturmaz.
+[Srs.h](Srs.h) defines the C interface. All calls are synchronous. The DLL performs calculations in double precision, leaves file and console I/O to the caller, and retains no input arrays after a call returns. Calls can run concurrently with separate buffers.
 
-- C çağrı kuralı `cdecl`. Sayılar `double` (DBL) ve `int` (I32). Süreler saniye, frekanslar Hz. Sayısal diziler bitişik bellekte tutulur.
-- `n` örnek sayısı, `nf` frekans sayısıdır. `capacity` çıkış tamponundaki double sayısıdır. Gerçek dizi boyutlarını geçin. DLL yalnızca bildirilen boyutları doğrulayabilir.
-- `zeta` sönüm oranı için 0 ≤ ζ < 1 kullanın. Q biliniyorsa ζ = 1 / (2Q). Q = 10 için ζ = 0,05.
-- `srs_grid` başlangıcı dahil eder. `bands` için 3, 6, 12, 24 veya 48 seçilir. 0 değeri 10 Hz doğrusal adım kullanır. Kapasite 0 ile önce gerekli uzunluk sorgulanabilir. Kendi frekans dizinizi de verebilirsiniz.
-- `srs_base` ve `srs_force` sabit zaman aralıklı en az iki örnek bekler. `dt = 1/fs`. Her doğal frekans en fazla fs/8 olabilir. Zaman damgalı veya düzensiz kayıtları çağıran uygulama düzenlemelidir.
-- `residual=0` giriş sırasındaki tepkiyi, `1` giriş sonrasındaki serbest titreşimi de kapsar. Tepki başlangıcında hız ve yer değiştirme sıfırdır.
+For each natural frequency, the force solver computes all four responses in one pass using the same mechanical state. The calculation uses a fixed amount of working memory per frequency, regardless of the number of input samples.
 
-**Tepe grubu** beş ardışık sayıdan oluşur. Sütunlar sırasıyla pozitif tepe, negatif tepenin büyüklüğü, en büyük mutlak değer, pozitif tepe zamanı ve negatif tepe zamanıdır. Zaman başlangıcı 0'dır. Oluşmayan yönde tepe ve zamanı 0 yazılır. Aşağıdaki sütun indisleri sıfırdan başlar.
+### Inputs
 
-| Fonksiyon | Satır boyu | Sütunlar |
-|---|---:|---|
-| `srs_base` | 5 | 0–4 mutlak ivme tepkisi, girişle aynı birim (G veya m/s²) |
-| `srs_half_history` | 4 | 0 taban ivmesi, 1 mutlak ivme (m/s²), 2 bağıl yer değiştirme (m), 3 bağıl hız (m/s). Satır zamanı i × dt |
-| `srs_half_spectrum` | 10 | 0–4 mutlak ivme (m/s²), 5–9 bağıl yer değiştirme (m) |
-| `srs_force` | 21 | 0–4 ivme (m/s²), 5–9 hız (m/s), 10–14 yer değiştirme (m), 15–19 iletilen kuvvet (N), 20 normalize yer değiştirme |
-| `srs_relative_displacement_g` | iki skaler | G girişinden inç ve mm |
+- **Calling convention and types.** Use `cdecl`, 64-bit `double` (DBL), and 32-bit signed `int` (I32). Times are in seconds and frequencies are in hertz.
+- **Buffers.** Supply separate, contiguous input and output arrays. `n` is the number of samples and `nf` is the number of frequencies. Pass the actual number of `double` elements in the output buffer as `capacity`. The DLL can only check the lengths you supply.
+- **Damping.** Set `zeta` to a damping ratio in the range 0 ≤ ζ < 1. To convert a quality factor Q, use ζ = 1 / (2Q). For example, Q = 10 gives ζ = 0.05.
+- **Frequency grid.** `srs_grid` includes the starting frequency. Set `bands` to 3, 6, 12, 24, or 48 for that many bands per octave, or use 0 for 10 Hz increments. Call with `capacity=0` to query the required length. You can also supply a custom frequency array.
+- **Sampling.** `srs_base` and `srs_force` require at least two uniformly spaced samples. For a sampling rate of `fs`, set `dt = 1/fs`. Each natural frequency must be at most `fs/8`. If your data include timestamps, extract the sample values and resample any irregularly spaced data before calling the DLL.
+- **Residual response.** Set `residual=0` to consider only the response during the input, or `residual=1` to include free vibration after the input ends. Initial displacement and velocity are zero.
 
-Spektrum çıktıları girişteki frekans sırasını korur. C ve C# ile `out[j * satır_boyu + sütun]`, Python örneğinde `rows[j][sütun]` kullanılır. Yarım sinüs geçmişinde sonuç uzunluğunu `n` ve `dt` belirler. Darbe sonrasını görmek için kayıt süresini yeterince uzun seçin.
+### Outputs
 
-## Eski programlarla sayısal farklar
+Each **peak group** contains five consecutive values in this order.
 
-- QSRS için `method=1` Kelly-Richman, `method=2` Smallwood. Son örnek her iki durumda işlenir. Serbest titreşim açıkken iki doğal periyot kadar sıfır giriş eklenir.
-- AHSINE, A sin(πt/T) taban ivmesini analitik olarak çözer. Spektrum için darbe boyunca en az 64 aralık ve doğal periyot başına en az 64 aralık kullanılır. Örneklerden bulunan tepe zamanları yerel olarak iyileştirilir. Darbe sonrasındaki ilk iki zıt yönlü ekstremum analitik olarak aranır. Sönümsüz rezonans için limit çözümü vardır. Sayısal tepe araması ve örnekleme eski programla birebir eşleşmeyebilir.
-- FSRS kuvveti N, kütleyi kg alır. Her kuvvet örneği bir ayrık darbe olarak işlenir. İvme, hız ve deplasman aynı zaman noktasında hesaplanır. Eski deplasman filtresindeki bir örneklik zaman kayması giderildi. Residual seçimi tüm kanallarda geçerlidir ve açıksa 1,2 doğal periyot eklenir. Normalize değer k × max|x| / max|F|, sıfır giriş için 0'dır. Bu yöntem sonlu örnek aralığına bağlıdır. Kritik sonuçları daha yüksek örnekleme hızıyla karşılaştırın.
-- SRS_rel_disp eski 386 inç/s² başına 1 G dönüşümünü korur. Yer değiştirme = 386 × G / (2πf)² inç. Bağıntı sözde ivme için tam, mutlak ivme SRS için yaklaşıktır.
-- Dosya okuma, metin raporu, grafik ve birim seçimi çağıran uygulamaya bırakılmıştır. Eski İngiliz birimleriyle çalışırken 1 lbf ≈ 4,448221615 N, 1 lbm = 0,45359237 kg ve 1 inç = 25,4 mm kullanabilirsiniz.
-
-## Durum kodları
-
-`srs_version()` bu sürümde 10000 döndürür. Diğer fonksiyonlarda yalnızca 0 dönüşünde sonuçları kullanın.
-
-| Kod | Anlamı |
+| Offset | Value |
 |---:|---|
-| 0 | Başarılı |
-| 1 | Boş işaretçi |
-| 2 | Geçersiz parametre |
-| 3 | Çıkış kapasitesi yetersiz |
-| 4 | Giriş örneklerinde NaN veya sonsuzluk |
-| 5 | Frekans fs/8 sınırını aşıyor |
-| 6 | Çalışma sınırı aşıldı. Frekans dizisi veya tek frekansta üretilen ek adımlar için 10 milyon sınırı uygulanır |
-| 7 | Sayısal aralık veya hesap hatası |
+| 0 | Positive peak |
+| 1 | Magnitude of the negative peak |
+| 2 | Maximum absolute value |
+| 3 | Time of the positive peak in seconds |
+| 4 | Time of the negative peak in seconds |
 
-## Tekrar derleme ve test
+Time starts at zero. If the response never reaches one polarity, the corresponding magnitude and time are both zero. All column indices below are zero-based.
 
-Windows'ta C++17 destekleyen MinGW-w64 ile derlenir. Çıktılar MinGW çalışma zamanı DLL'lerine ayrıca ihtiyaç duymaz. Betikte x64 derleyici PATH üzerindeki g++.exe, x86 derleyici C:\MinGW\bin\g++.exe olarak ayarlanmıştır. İsterseniz `-Compiler64` ve `-Compiler32` ile yolları değiştirin.
+| Function | Values per row | Columns and units |
+|---|---:|---|
+| `srs_base` | 5 | 0–4 absolute acceleration in the input units (g or m/s²) |
+| `srs_half_history` | 4 | 0 base acceleration (m/s²), 1 absolute acceleration (m/s²), 2 relative displacement (m), 3 relative velocity (m/s) |
+| `srs_half_spectrum` | 10 | 0–4 absolute acceleration (m/s²), 5–9 relative displacement (m) |
+| `srs_force` | 21 | 0–4 acceleration (m/s²), 5–9 velocity (m/s), 10–14 displacement (m), 15–19 transmitted force (N), 20 normalized displacement (dimensionless) |
+| `srs_relative_displacement_g` | 2 scalars | Displacement in inches and millimeters for a peak acceleration in g |
+
+Spectrum rows follow the input frequency order. Access a value with `out[j * row_width + column]` in C or C#, or `rows[j][column]` in Python.
+
+For `srs_half_history`, row `i` corresponds to time `i * dt`. Choose `n` and `dt` so that the final sample at `(n - 1) * dt` extends beyond the pulse if you want to capture free vibration.
+
+## Numerical methods and differences from the original programs
+
+- **QSRS.** Select Kelly-Richman with `method=1` or Smallwood with `method=2`. Both methods process the last input sample. With residual response enabled, the solver appends approximately two natural periods of zero input at each frequency.
+- **AHSINE.** The solver evaluates the analytical response to a base acceleration of `A sin(πt/T)` during the pulse. The spectrum calculation uses at least 64 intervals across the pulse and at least 64 per natural period. It refines sampled peak times locally and finds the first two extrema of opposite sign analytically during free vibration. A limiting solution handles undamped resonance. Sampling and peak refinement can produce small differences from the original program.
+- **FSRS.** Supply force in newtons and mass in kilograms. The solver treats each force sample as a discrete impulse and evaluates acceleration, velocity, and displacement at the same instant. This corrects a one-sample shift in the original displacement filter. The residual setting applies to all channels and adds approximately 1.2 natural periods when enabled. Normalized displacement equals the spring stiffness times the peak displacement magnitude divided by the peak input force magnitude. It is zero for an all-zero input. To check sensitivity to the time step, compare results at a higher sampling rate.
+- **SRS_rel_disp.** The conversion retains the original convention of 386 in/s² per g. For a peak of `peak_g` at natural frequency `f` in Hz, the displacement in inches is `386 × peak_g / (2πf)²`. This relationship is exact for pseudo-acceleration and approximate for an absolute acceleration spectrum.
+
+The calling application handles file input, reports, plots, and unit conversion. Useful conversions include 1 lbf ≈ 4.448221615 N, 1 lbm = 0.45359237 kg, and 1 inch = 25.4 mm.
+
+## Status codes
+
+`srs_version()` returns `10000` for version 1.0.0. For all other C API functions, use the output only when the return code is 0.
+
+| Code | Meaning |
+|---:|---|
+| 0 | Success |
+| 1 | Null pointer |
+| 2 | Invalid argument |
+| 3 | Output buffer too small |
+| 4 | Input samples contain NaN or infinity |
+| 5 | A natural frequency exceeds `fs/8` |
+| 6 | Work limit exceeded. The limit is 10 million grid points or generated steps per frequency. |
+| 7 | Numerical range or calculation error |
+
+## Build and test
+
+Build on Windows with a C++17 compiler from MinGW-w64. The resulting DLLs do not require separate MinGW runtime DLLs. By default, [build.ps1](build.ps1) uses `g++.exe` from `PATH` for x64 and `C:\MinGW\bin\g++.exe` for x86. Override these paths with `-Compiler64` and `-Compiler32`.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File .\test.ps1
 ```
 
-Yalnızca tek sürüm için `-Arch x64` veya `-Arch x86` ekleyin. Test betiği .NET Framework 4 C# derleyicisini ve PATH üzerindeki Python 3'ü kullanır. Python kendi işlem mimarisine uygun DLL'i açar. Otomatik kontroller QSRS katsayılarını, ayrık kuvvet darbelerinin analitik toplamını, rezonansı, serbest titreşimi, dönüşüm birimlerini ve hata kodlarını kapsar. Bunlar eski uygulamaların bütün girdilerde aynı sonuçları verdiğine ilişkin bir sertifikasyon değildir.
+Append `-Arch x64` or `-Arch x86` to either command to select one architecture. The [test script](test.ps1) uses the .NET Framework 4 C# compiler and Python 3 from `PATH`. Python loads the DLL that matches its own process architecture.
+
+The [automated tests](tests/test_srs.py) cover QSRS filter coefficients, the analytical sum of discrete force impulse responses, resonance, free vibration, unit conversions, and error handling. They check specific cases and do not establish identical results for every possible input to the original programs.
